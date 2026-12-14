@@ -1,0 +1,217 @@
+services:
+    _defaults:
+        autowire: false
+        autoconfigure: false
+        public: false
+
+    WSC\SyliusWalkerOSBundle\Handover\TokenVerifier:
+        arguments:
+            $secrets: '%wsc_sylius_walkeros.handover.secrets%'
+            $clock: '@clock'
+            $clockSkew: '%wsc_sylius_walkeros.handover.clock_skew%'
+
+    WSC\SyliusWalkerOSBundle\Tagging\TaggingSwitch:
+        arguments:
+            $enabled: '%wsc_sylius_walkeros.enabled%'
+            $channels: '%wsc_sylius_walkeros.channels%'
+
+    WSC\SyliusWalkerOSBundle\Handover\HandoverStore:
+        arguments:
+            $requestStack: '@request_stack'
+
+    WSC\SyliusWalkerOSBundle\EventListener\HandoverListener:
+        arguments:
+            $verifier: '@WSC\SyliusWalkerOSBundle\Handover\TokenVerifier'
+            $store: '@WSC\SyliusWalkerOSBundle\Handover\HandoverStore'
+            $switch: '@WSC\SyliusWalkerOSBundle\Tagging\TaggingSwitch'
+            $channelContext: '@sylius.context.channel'
+            $tokenParameter: '%wsc_sylius_walkeros.handover.token_parameter%'
+            $clock: '@clock'
+        tags:
+            # after the router (32) and the locale/channel resolution, before controllers
+            - { name: kernel.event_listener, event: kernel.request, method: onKernelRequest, priority: 8 }
+
+    WSC\SyliusWalkerOSBundle\Tagging\ChannelSettings:
+        arguments:
+            $defaults: '%wsc_sylius_walkeros.settings%'
+            $channels: '%wsc_sylius_walkeros.channel_settings%'
+
+    WSC\SyliusWalkerOSBundle\Tagging\LoaderRenderer:
+        arguments:
+            $settings: '@WSC\SyliusWalkerOSBundle\Tagging\ChannelSettings'
+            $assetFile: '%kernel.project_dir%/public/bundles/wscsyliuswalkeros/walkeros-shop.js'
+
+    WSC\SyliusWalkerOSBundle\Twig\WalkerOSExtension:
+        arguments:
+            $switch: '@WSC\SyliusWalkerOSBundle\Tagging\TaggingSwitch'
+            $loader: '@WSC\SyliusWalkerOSBundle\Tagging\LoaderRenderer'
+            $channelContext: '@sylius.context.channel'
+            $settings: '@WSC\SyliusWalkerOSBundle\Tagging\ChannelSettings'
+            $requestStack: '@request_stack'
+            $personalPages: '@WSC\SyliusWalkerOSBundle\Tagging\PersonalPages'
+            $translator: '@translator'
+        tags: ['twig.extension']
+
+    WSC\SyliusWalkerOSBundle\Tagging\AttributeBuilder: ~
+
+    WSC\SyliusWalkerOSBundle\Tagging\PersonalPages: ~
+
+    WSC\SyliusWalkerOSBundle\Tagging\GlobalsTagger:
+        arguments:
+            $attributes: '@WSC\SyliusWalkerOSBundle\Tagging\AttributeBuilder'
+
+    WSC\SyliusWalkerOSBundle\Twig\GlobalsExtension:
+        arguments:
+            $switch: '@WSC\SyliusWalkerOSBundle\Tagging\TaggingSwitch'
+            $channelContext: '@sylius.context.channel'
+            $localeContext: '@sylius.context.locale'
+            $currencyContext: '@sylius.context.currency'
+            $requestStack: '@request_stack'
+            $tagger: '@WSC\SyliusWalkerOSBundle\Tagging\GlobalsTagger'
+            $personalPages: '@WSC\SyliusWalkerOSBundle\Tagging\PersonalPages'
+        tags: ['twig.extension']
+
+    WSC\SyliusWalkerOSBundle\Checkout\CheckoutTagger:
+        arguments:
+            $attributes: '@WSC\SyliusWalkerOSBundle\Tagging\AttributeBuilder'
+            $orderIdPrefix: '%wsc_sylius_walkeros.order_id_prefix%'
+
+    WSC\SyliusWalkerOSBundle\Twig\CheckoutExtension:
+        arguments:
+            $switch: '@WSC\SyliusWalkerOSBundle\Tagging\TaggingSwitch'
+            $channelContext: '@sylius.context.channel'
+            $requestStack: '@request_stack'
+            $cartContext: '@sylius.context.cart'
+            $tagger: '@WSC\SyliusWalkerOSBundle\Checkout\CheckoutTagger'
+            $events: '%wsc_sylius_walkeros.events%'
+        tags: ['twig.extension']
+
+    WSC\SyliusWalkerOSBundle\Catalog\CatalogTagger:
+        arguments:
+            $attributes: '@WSC\SyliusWalkerOSBundle\Tagging\AttributeBuilder'
+
+    WSC\SyliusWalkerOSBundle\Catalog\ProductData:
+        arguments:
+            $prices: '@sylius.calculator.product_variant_price'
+
+    WSC\SyliusWalkerOSBundle\Cart\PendingEvents:
+        arguments:
+            $requestStack: '@request_stack'
+            $clock: '@clock'
+
+    WSC\SyliusWalkerOSBundle\Cart\CartEventListener:
+        arguments:
+            $switch: '@WSC\SyliusWalkerOSBundle\Tagging\TaggingSwitch'
+            $channelContext: '@sylius.context.channel'
+            $store: '@WSC\SyliusWalkerOSBundle\Handover\HandoverStore'
+            $pending: '@WSC\SyliusWalkerOSBundle\Cart\PendingEvents'
+            $productData: '@WSC\SyliusWalkerOSBundle\Catalog\ProductData'
+            $tagger: '@WSC\SyliusWalkerOSBundle\Checkout\CheckoutTagger'
+            $logger: '@logger'
+            $events: '%wsc_sylius_walkeros.events%'
+        tags:
+            - { name: kernel.event_listener, event: sylius.cart_item_add, method: onItemAdd }
+            - { name: kernel.event_listener, event: sylius.cart_item_remove, method: onItemRemove }
+
+    WSC\SyliusWalkerOSBundle\Twig\PendingExtension:
+        arguments:
+            $switch: '@WSC\SyliusWalkerOSBundle\Tagging\TaggingSwitch'
+            $channelContext: '@sylius.context.channel'
+            $requestStack: '@request_stack'
+            $store: '@WSC\SyliusWalkerOSBundle\Handover\HandoverStore'
+            $pending: '@WSC\SyliusWalkerOSBundle\Cart\PendingEvents'
+            $personalPages: '@WSC\SyliusWalkerOSBundle\Tagging\PersonalPages'
+            $tagger: '@WSC\SyliusWalkerOSBundle\Catalog\CatalogTagger'
+            $account: '@WSC\SyliusWalkerOSBundle\Account\AccountTagger'
+        tags: ['twig.extension']
+
+    WSC\SyliusWalkerOSBundle\Account\AccountTagger:
+        arguments:
+            $attributes: '@WSC\SyliusWalkerOSBundle\Tagging\AttributeBuilder'
+
+    WSC\SyliusWalkerOSBundle\Account\AccountEventListener:
+        arguments:
+            $switch: '@WSC\SyliusWalkerOSBundle\Tagging\TaggingSwitch'
+            $channelContext: '@sylius.context.channel'
+            $store: '@WSC\SyliusWalkerOSBundle\Handover\HandoverStore'
+            $pending: '@WSC\SyliusWalkerOSBundle\Cart\PendingEvents'
+            $logger: '@logger'
+            $events: '%wsc_sylius_walkeros.events%'
+        tags:
+            - { name: kernel.event_listener, event: Symfony\Component\Security\Http\Event\LoginSuccessEvent, method: onLogin }
+            - { name: kernel.event_listener, event: sylius.customer.post_register, method: onRegister }
+
+    WSC\SyliusWalkerOSBundle\Twig\CatalogExtension:
+        arguments:
+            $switch: '@WSC\SyliusWalkerOSBundle\Tagging\TaggingSwitch'
+            $channelContext: '@sylius.context.channel'
+            $localeContext: '@sylius.context.locale'
+            $requestStack: '@request_stack'
+            $prices: '@sylius.calculator.product_variant_price'
+            $taxons: '@sylius.repository.taxon'
+            $tagger: '@WSC\SyliusWalkerOSBundle\Catalog\CatalogTagger'
+            $logger: '@logger'
+            $events: '%wsc_sylius_walkeros.events%'
+        tags: ['twig.extension']
+
+    WSC\SyliusWalkerOSBundle\Server\ServerEventBuilder:
+        arguments:
+            $tagger: '@WSC\SyliusWalkerOSBundle\Checkout\CheckoutTagger'
+
+    WSC\SyliusWalkerOSBundle\Server\OrderContextRecorder:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+            $store: '@WSC\SyliusWalkerOSBundle\Handover\HandoverStore'
+            $switch: '@WSC\SyliusWalkerOSBundle\Tagging\TaggingSwitch'
+            $settings: '@WSC\SyliusWalkerOSBundle\Tagging\ChannelSettings'
+            $requestStack: '@request_stack'
+            $clock: '@clock'
+            $serverEnabled: '%wsc_sylius_walkeros.server.enabled%'
+        tags:
+            - { name: kernel.event_listener, event: workflow.sylius_order_checkout.completed.complete, priority: 250 }
+
+    WSC\SyliusWalkerOSBundle\Server\PaidListener:
+        arguments:
+            $bus: '@messenger.default_bus'
+            $logger: '@logger'
+            $serverEnabled: '%wsc_sylius_walkeros.server.enabled%'
+        tags:
+            - { name: kernel.event_listener, event: workflow.sylius_order_payment.completed.pay, priority: -100 }
+
+    WSC\SyliusWalkerOSBundle\Server\SendOrderCompleteHandler:
+        arguments:
+            $orders: '@sylius.repository.order'
+            $entityManager: '@doctrine.orm.entity_manager'
+            $builder: '@WSC\SyliusWalkerOSBundle\Server\ServerEventBuilder'
+            $settings: '@WSC\SyliusWalkerOSBundle\Tagging\ChannelSettings'
+            $switch: '@WSC\SyliusWalkerOSBundle\Tagging\TaggingSwitch'
+            $httpClient: '@http_client'
+            $clock: '@clock'
+            $logger: '@logger'
+            $serverEnabled: '%wsc_sylius_walkeros.server.enabled%'
+            $timeout: '%wsc_sylius_walkeros.server.timeout%'
+        tags:
+            - { name: messenger.message_handler, handles: WSC\SyliusWalkerOSBundle\Server\SendOrderComplete }
+
+    WSC\SyliusWalkerOSBundle\Server\RefundedListener:
+        arguments:
+            $bus: '@messenger.default_bus'
+            $logger: '@logger'
+            $serverEnabled: '%wsc_sylius_walkeros.server.enabled%'
+        tags:
+            - { name: kernel.event_listener, event: workflow.sylius_order_payment.completed.refund, priority: -100 }
+
+    WSC\SyliusWalkerOSBundle\Server\SendOrderRefundHandler:
+        arguments:
+            $orders: '@sylius.repository.order'
+            $entityManager: '@doctrine.orm.entity_manager'
+            $builder: '@WSC\SyliusWalkerOSBundle\Server\ServerEventBuilder'
+            $settings: '@WSC\SyliusWalkerOSBundle\Tagging\ChannelSettings'
+            $switch: '@WSC\SyliusWalkerOSBundle\Tagging\TaggingSwitch'
+            $httpClient: '@http_client'
+            $clock: '@clock'
+            $logger: '@logger'
+            $serverEnabled: '%wsc_sylius_walkeros.server.enabled%'
+            $timeout: '%wsc_sylius_walkeros.server.timeout%'
+        tags:
+            - { name: messenger.message_handler, handles: WSC\SyliusWalkerOSBundle\Server\SendOrderRefund }
