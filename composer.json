@@ -21,7 +21,7 @@
         "php": ">=8.4",
         "doctrine/orm": "^3.0",
         "sylius/sylius": "^2.0",
-        "symfony/clock": "^7.0",
+        "symfony/clock": "^8.2",
         "symfony/http-client": "^7.0",
         "symfony/messenger": "^7.0",
         "symfony/workflow": "^7.0"
